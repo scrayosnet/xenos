@@ -1,8 +1,9 @@
-use std::borrow::Cow::Owned;
+use sentry_tracing::{BreadcrumbLayer, ErrorLayer, SpanLayer};
 use std::sync::Arc;
-use tracing::info;
 use tracing::level_filters::LevelFilter;
+use tracing::{Level, info};
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::prelude::*;
 use xenos::config::Config;
 
@@ -18,12 +19,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .sentry
             .enabled
             .then_some(config.sentry.address.clone()),
-        sentry::ClientOptions {
-            debug: config.sentry.debug,
-            release: sentry::release_name!(),
-            environment: Some(Owned(config.sentry.environment.clone())),
-            ..sentry::ClientOptions::default()
-        },
+        sentry::ClientOptions::new()
+            .debug(config.sentry.debug)
+            .maybe_release(sentry::release_name!())
+            .environment(config.sentry.environment.clone()),
     ));
 
     // initialize logging with the sentry hook
@@ -35,7 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .from_env_lossy(),
             ),
         )
-        .with(sentry_tracing::layer())
+        .with(SpanLayer::new().with_filter(LevelFilter::INFO))
+        .with(BreadcrumbLayer::new().with_filter(filter_fn(|metadata| {
+            matches!(*metadata.level(), Level::WARN | Level::INFO)
+        })))
+        .with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
         .init();
     if _sentry.is_enabled() {
         info!("sentry is enabled");
