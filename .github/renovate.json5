@@ -19,6 +19,17 @@
 			automerge: true
 		},
 		{
+			// one shared pull request, because each one costs a CI run on its branch and another on `main`
+			matchUpdateTypes: ['patch', 'pin', 'digest'],
+			groupName: 'non-major dependencies'
+		},
+		{
+			// minor bumps below 1.0 keep to themselves and to the group of their monorepo
+			matchUpdateTypes: ['minor'],
+			matchCurrentVersion: '!/^0\\./',
+			groupName: 'non-major dependencies'
+		},
+		{
 			// a minor bump below 1.0 may break
 			matchUpdateTypes: ['minor'],
 			matchCurrentVersion: '/^0\\./',
